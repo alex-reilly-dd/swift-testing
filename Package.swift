@@ -372,6 +372,9 @@ extension Array where Element == PackageDescription.SwiftSetting {
   static var packageSettings: Self {
     var result = availabilityMacroSettings
 
+    // Always optimize - this library is in the hot path for fuzzing
+    result.append(.unsafeFlags(["-O"]))
+
 #if compiler(>=6.3)
     // treatWarning(..., as: .warning) cannot be used in packages which are
     // used as dependencies, since the package manager suppresses all warnings
@@ -395,6 +398,10 @@ extension Array where Element == PackageDescription.SwiftSetting {
 
       // Enabled to allow tests to be added to ~Escapable suites.
       .enableExperimentalFeature("Lifetimes"),
+
+      // PropertyTestingKit: re-enable SymbolLinkageMarkers (was commented
+      // out upstream pending https://github.com/swiftlang/swift-testing/issues/1138).
+      .enableExperimentalFeature("SymbolLinkageMarkers"),
 
       .enableUpcomingFeature("InferIsolatedConformances"),
 

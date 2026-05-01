@@ -19,6 +19,14 @@ extension Issue {
   /// - Returns: The issue that was recorded (`self` or a modified copy of it.)
   @discardableResult
   func record(configuration: Configuration? = nil) -> Self {
+    // Invoke the lightweight callback first, before any other processing.
+    // This provides a fast path for issue detection without TaskLocal overhead.
+    // If the callback returns true, it has handled the issue and we should
+    // skip normal recording to prevent issues from propagating to outer contexts.
+    if let callback = Self.onRecordCallback, callback(self) {
+      return self
+    }
+
     // If this issue is a caught error that has a custom issue representation,
     // perform that customization now.
     if case let .errorCaught(error) = kind {

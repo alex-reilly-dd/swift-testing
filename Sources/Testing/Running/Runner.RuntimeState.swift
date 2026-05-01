@@ -93,12 +93,38 @@ extension Configuration {
   /// - Returns: Whatever is returned by `body`.
   ///
   /// - Throws: Whatever is thrown by `body`.
-  static func withCurrent<R>(_ configuration: Self, perform body: () async throws -> R) async rethrows -> R {
+  @_spi(ForToolsIntegrationOnly)
+  public static func withCurrent<R>(_ configuration: Self, perform body: () async throws -> R) async rethrows -> R {
     let id = configuration._addToAll()
     defer {
       configuration._removeFromAll(identifiedBy: id)
     }
 
+    var runtimeState = Runner.RuntimeState.current ?? .init()
+    runtimeState.configuration = configuration
+    return try await Runner.RuntimeState.$current.withValue(runtimeState, operation: body)
+  }
+
+  /// Call an asynchronous function while the value of ``Configuration/current``
+  /// is set, without registering in the global configuration registry.
+  ///
+  /// - Parameters:
+  ///   - configuration: The new value to set for ``Configuration/current``.
+  ///   - body: A function to call.
+  ///
+  /// - Returns: Whatever is returned by `body`.
+  ///
+  /// - Throws: Whatever is thrown by `body`.
+  ///
+  /// This is a lightweight version of ``withCurrent(_:perform:)-6r5e6`` that
+  /// skips the global lock used to track all active configurations. Use this
+  /// when you know the code will run within an existing test context and
+  /// doesn't need to handle events from detached tasks.
+  ///
+  /// - Warning: Events posted from detached tasks spawned within `body` will
+  ///   not be routed to this configuration's event handler.
+  @_spi(ForToolsIntegrationOnly)
+  public static func withCurrentLockFree<R>(_ configuration: Self, perform body: () async throws -> R) async rethrows -> R {
     var runtimeState = Runner.RuntimeState.current ?? .init()
     runtimeState.configuration = configuration
     return try await Runner.RuntimeState.$current.withValue(runtimeState, operation: body)

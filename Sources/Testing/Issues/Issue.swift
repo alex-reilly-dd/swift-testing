@@ -238,6 +238,28 @@ public struct Issue: Sendable {
       sourceContext.sourceLocation = newValue
     }
   }
+
+  // MARK: - Lightweight issue callback
+
+  /// A lightweight callback invoked synchronously whenever an issue is recorded.
+  ///
+  /// This callback is invoked before the issue is posted to the event system,
+  /// providing a fast path for issue detection without the overhead of
+  /// `Configuration` or `TaskLocal` lookups.
+  ///
+  /// - Returns: `true` if the callback handled the issue and normal recording
+  ///   should be suppressed, `false` to continue with normal issue recording.
+  ///
+  /// - Warning: This callback is invoked synchronously on the calling thread.
+  ///   Keep the implementation fast and avoid blocking operations.
+  @_spi(ForToolsIntegrationOnly)
+  public static var onRecordCallback: (@Sendable (borrowing Issue) -> Bool)? {
+    get { _onRecordCallback.rawValue }
+    set { _onRecordCallback.withLock { $0 = newValue } }
+  }
+
+  /// Storage for the lightweight issue callback.
+  private static let _onRecordCallback = Locked<(@Sendable (borrowing Issue) -> Bool)?>(rawValue: nil)
 }
 
 extension Issue.Severity: Comparable {}
